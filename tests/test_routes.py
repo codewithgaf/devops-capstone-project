@@ -166,8 +166,96 @@ class TestAccountService(TestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         updated_account = resp.get_json()
         self.assertEqual(updated_account["name"], "Something Known")
+
+
     def test_update_account_not_found(self):
         """It should not Update an Account that is not found"""
         test_account = AccountFactory()
-        resp = self.client.put(f"{BASE_URL}/0", json=test_account.serialize())
-        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+        resp = self.client.put(
+            f"{BASE_URL}/0",
+            json=test_account.serialize()
+        )
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+
+    def test_delete_account(self):
+        """It should Delete an Account"""
+        account = self._create_accounts(1)[0]
+
+        # Delete the account
+        resp = self.client.delete(f"{BASE_URL}/{account.id}")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_204_NO_CONTENT
+        )
+
+        # Verify that the account no longer exists
+        resp = self.client.get(f"{BASE_URL}/{account.id}")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+    def test_delete_account_not_found(self):
+        """It should handle deleting an account that does not exist"""
+        resp = self.client.delete(f"{BASE_URL}/99999")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_204_NO_CONTENT
+        )
+
+    def test_delete_account_twice(self):
+        """It should handle deleting the same account twice"""
+        account = self._create_accounts(1)[0]
+
+        # First deletion
+        resp = self.client.delete(f"{BASE_URL}/{account.id}")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_204_NO_CONTENT
+        )
+
+        # Second deletion
+        resp = self.client.delete(f"{BASE_URL}/{account.id}")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_204_NO_CONTENT
+        )
+
+    def test_get_account_negative_id(self):
+        """It should not Read an Account with a negative ID"""
+        resp = self.client.get(f"{BASE_URL}/-1")
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_404_NOT_FOUND
+        )
+
+    def test_create_account_invalid_json(self):
+        """It should reject malformed JSON when creating an Account"""
+        resp = self.client.post(
+            BASE_URL,
+            data="{invalid json}",
+            content_type="application/json"
+        )
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+    def test_update_account_invalid_json(self):
+        """It should reject malformed JSON when updating an Account"""
+        account = self._create_accounts(1)[0]
+
+        resp = self.client.put(
+            f"{BASE_URL}/{account.id}",
+            data="{invalid json}",
+            content_type="application/json"
+        )
+
+        self.assertEqual(
+            resp.status_code,
+            status.HTTP_400_BAD_REQUEST
+        )
+
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
